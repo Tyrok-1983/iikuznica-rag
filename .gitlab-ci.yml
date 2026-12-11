@@ -1,0 +1,107 @@
+# =============================================================
+# CI для iikuznica-rag
+# Стадии: compile -> test -> itest -> image
+# Допущения: Java 21, Maven 3.9, тесты без внешних сервисов
+# (unit-тесты мокают зависимости, интеграционные поднимают
+#  PostgreSQL/Redis через Testcontainers — нужен Docker на раннере)
+# =============================================================
+
+stages:
+  - compile
+  - test
+  - itest
+  - image
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  # Отключаем интерактив и лишний вывод Maven
+  MAVEN_CLI_OPTS: "--batch-mode --errors --fail-at-end"
+
+# Кэш зависимостей Maven между пайплайнами — экономит минуты на каждом запуске
+cache:
+  key: maven-${CI_PROJECT_ID}
+  paths:
+    - .m2/repository
+
+# ---------- 1. Компиляция ----------
+compile:
+  stage: compile
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - mvn $MAVEN_CLI_OPTS clean compile
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+# ---------- 2. Юнит-тесты (без Docker) ----------
+# Surefire настроен на исключение группы it — гоняются только юниты,
+# в том числе ваши Mockito-тесты вроде createOrderReturnsIdAndDoesNotFailOnKafkaAbsence
+unit-tests:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - mvn $MAVEN_CLI_OPTS test
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - target/surefire-reports/TEST-*.xml
+    paths:
+      - target/surefire-reports/
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+# ---------- 3. Интеграционные тесты (нужен Docker на раннере) ----------
+# Failsafe гоняет группу it: Testcontainers поднимут PostgreSQL и Redis.
+# Работает на docker executor без доп. настройки; на shell-раннере Docker уже есть.
+itest:
+  stage: itest
+  image: maven:3.9-eclipse-temurin-21
+  # Docker-in-Docker нужен только если runner — docker executor без доступа к хост-демону
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_HOST: "tcp://docker:2376"
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: "/certs/client"
+  script:
+    # Ожидание готовности dind-сервиса — Testcontainers к нему подключается
+    - mvn $MAVEN_CLI_OPTS failsafe:integration-test failsafe:verify
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - target/failsafe-reports/TEST-*.xml
+    paths:
+      - target/failsafe-reports/
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+# ---------- 4. Сборка образа (опционально, включается вручную) ----------
+# Многостадийный Dockerfile сам собирает jar, здесь только docker build.
+# Требует runner с доступом к Docker-демону. Registry подставьте свой.
+build-image:
+  stage: image
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_HOST: "tcp://docker:2376"
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: "/certs/client"
+    IMAGE_TAG: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+  script:
+    - docker build -t "$IMAGE_TAG" .
+    # Раскомментируйте пуш, когда решите, куда складывать образы:
+    # - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    # - docker push "$IMAGE_TAG"
+  rules:
+    # Запуск вручную из интерфейса GitLab (кнопка Play на джобе)
+    - if: $CI_COMMIT_BRANCH
+      when: manual
