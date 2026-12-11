@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Метрики RAG-конвейера: rag_search_total, rag_llm_fallback, rag_stage_seconds и т. д.
+  - job_name: iikuznica-rag
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["backend:8080"]
+
+  # Сам Prometheus (для графиков по scrape_duration_seconds и т. п.)
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

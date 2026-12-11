@@ -1,0 +1,12 @@
+spring:
+  ai:
+    openai:
+      api-key: test-key
+      base-url: http://localhost:59999
+      chat:
+        options:
+          model: test-model
+
+rag:
+  llm:
+    timeout-ms: 2000

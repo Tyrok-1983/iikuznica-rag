@@ -1,0 +1,102 @@
+{
+  "title": "ИИкузница — RAG конвейер",
+  "uid": "rag-iikuznica",
+  "panels": [
+    {
+      "id": 0,
+      "title": "RAG: время ответа (p95)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(rate(rag_search_seconds_sum[5m])) / sum(rate(rag_search_seconds_count[5m]))"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 1,
+      "title": "Стадии конвейера: p95 latency",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(rag_stage_seconds_bucket[5m])) by (le, stage))"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 2,
+      "title": "Доля пустых запросов",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(rate(rag_search_empty_total[5m])) / sum(rate(rag_search_total[5m]))"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 3,
+      "title": "Hit-rate кэша",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(rate(cache_get_hits_total[5m])) / (sum(rate(cache_get_hits_total[5m])) + sum(rate(cache_get_misses_total[5m])))"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 4,
+      "title": "План В: поиск без генерации",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(rate(rag_llm_fallback_total[5m]))"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 5,
+      "title": "Состояние circuit breaker LLM",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "resilience4j_circuitbreaker_state{state=\"open\"}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      }
+    }
+  ]
+}
