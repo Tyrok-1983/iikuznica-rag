@@ -1,5 +1,6 @@
 package ru.iikuznica.rag.pipeline;
 
+import ru.iikuznica.rag.domain.Synonym;
 import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -65,7 +66,7 @@ public class SynonymService {
         return synonyms.findAll().stream()
                 .collect(Collectors.toMap(
                         s -> s.getSlang().toLowerCase(),
-                        s -> s.getCanonical(),
+                        Synonym::getCanonical,
                         (a, b) -> a));
     }
 

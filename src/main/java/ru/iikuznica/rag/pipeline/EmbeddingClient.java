@@ -14,6 +14,7 @@ import ru.iikuznica.rag.config.EmbeddingProperties;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -38,6 +39,7 @@ public class EmbeddingClient {
         this.http = httpBuilder.baseUrl(props.getUrl()).requestFactory(factory).build();
     }
 
+
     @WithSpan("tei.embed")
     public List<float[]> embed(List<String> texts) {
         try {
@@ -49,14 +51,7 @@ public class EmbeddingClient {
                     .retrieve()
                     .body(String.class);
             JsonNode arr = mapper.readTree(response);
-            List<float[]> out = new ArrayList<>(arr.size());
-            for (JsonNode item : arr) {
-                float[] v = new float[item.size()];
-                for (int i = 0; i < item.size(); i++) {
-                    v[i] = (float) item.get(i).asDouble();
-                }
-                out.add(v);
-            }
+            List<float[]> out = new ArrayList<>(Arrays.asList(mapper.convertValue(arr, float[][].class)));
             Span.current().setAttribute("tei.count", out.size());
             return out;
         } catch (Exception e) {
